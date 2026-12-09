@@ -1,0 +1,35 @@
+{
+  "name": "linkedin-clean-feed",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extensión de navegador Edge/Chrome para limpiar el feed de LinkedIn usando Jev de TypeSafe AI",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build && vite build --config vite.content.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "backend:dev": "pnpm --filter linkedin-clean-feed-backend dev",
+    "backend:build": "pnpm --filter linkedin-clean-feed-backend build",
+    "backend:start": "pnpm --filter linkedin-clean-feed-backend start",
+    "backend:test": "pnpm --filter linkedin-clean-feed-backend test",
+    "eval:dataset": "pnpm --filter linkedin-clean-feed-backend eval:dataset",
+    "test:all": "pnpm test && pnpm backend:test"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.303",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.7"
+  }
+}
