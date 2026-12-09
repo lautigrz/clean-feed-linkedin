@@ -74,7 +74,198 @@ function createReasonBadge(
   return wrapper;
 }
 
+const DISMISS_BUTTON_SELECTORS = [
+  'button[aria-label*="no me interesa" i]',
+  'button[aria-label*="not interested" i]',
+  'button[aria-label*="descartar" i]',
+  'button[aria-label*="dismiss" i]',
+  'button[aria-label*="ocultar" i]',
+  'button[aria-label*="hide" i]',
+  'button[data-view-name*="dismiss" i]',
+  'button[data-view-name*="hide" i]',
+];
+
+const CONTROL_MENU_SELECTORS = [
+  'button[aria-label*="menú de control" i]',
+  'button[aria-label*="control menu" i]',
+  'button[aria-label*="más acciones" i]',
+  'button[aria-label*="more actions" i]',
+  'button[aria-label*="más opciones" i]',
+  'button[aria-label*="more options" i]',
+  'button[data-view-name*="control-menu" i]',
+  'button[aria-haspopup="menu"]',
+  'button[aria-haspopup="true"]',
+  ".feed-shared-control-menu__trigger",
+];
+
+const NOT_INTERESTED_PATTERNS = [
+  /no me interesa/i,
+  /not interested/i,
+  /no quiero ver esto/i,
+  /don['’]t want to see this/i,
+  /ver menos/i,
+  /show less/i,
+  /ocultar esta publicaci/i,
+  /hide this post/i,
+];
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function findButtonByIcon(
+  element: HTMLElement,
+  iconSubstrings: string[],
+): HTMLElement | null {
+  const buttons = element.querySelectorAll<HTMLElement>("button");
+  for (const btn of buttons) {
+    if (btn.closest("[data-lcf-ui]")) continue;
+    const svg = btn.querySelector("svg, li-icon");
+    if (!svg) continue;
+    const attrs = [
+      svg.getAttribute("data-test-icon") ?? "",
+      svg.getAttribute("id") ?? "",
+      svg.getAttribute("type") ?? "",
+      svg.getAttribute("aria-label") ?? "",
+      btn.getAttribute("aria-label") ?? "",
+    ]
+      .join(" ")
+      .toLowerCase();
+    if (iconSubstrings.some((sub) => attrs.includes(sub))) {
+      return btn;
+    }
+  }
+  return null;
+}
+
+function findNotInterestedMenuItem(): HTMLElement | null {
+  const containers = document.querySelectorAll<HTMLElement>(
+    '[role="menu"], [role="listbox"], [role="dialog"], .artdeco-dropdown__content, .feed-shared-control-menu__content, [data-view-name*="menu" i], [popover]',
+  );
+
+  const searchIn = (root: ParentNode): HTMLElement | null => {
+    const items = root.querySelectorAll<HTMLElement>(
+      '[role="menuitem"], [role="option"], [role="button"], button, a, li',
+    );
+    for (const item of items) {
+      if (item.closest("[data-lcf-ui]")) continue;
+      const text = (item.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!text || text.length > 140) continue;
+      if (NOT_INTERESTED_PATTERNS.some((pattern) => pattern.test(text))) {
+        return item;
+      }
+    }
+    return null;
+  };
+
+  for (const container of containers) {
+    if (container.closest("[data-lcf-ui]")) continue;
+    const style = window.getComputedStyle(container);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    const found = searchIn(container);
+    if (found) return found;
+  }
+
+  // Fallback across visible menuitem/option elements anywhere in document
+  const globalItems = document.querySelectorAll<HTMLElement>(
+    '[role="menuitem"], [role="option"], .artdeco-dropdown__item',
+  );
+  for (const item of globalItems) {
+    if (item.closest("[data-lcf-ui]")) continue;
+    const text = (item.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (text && text.length <= 140 && NOT_INTERESTED_PATTERNS.some((p) => p.test(text))) {
+      return item;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Manual, user-initiated helper that triggers LinkedIn's native "Not interested" / dismiss
+ * action for a single post when the user explicitly clicks the button.
+ */
+async function triggerNativeNotInterested(element: HTMLElement): Promise<boolean> {
+  const wasCollapsed = element.classList.contains("lcf-post-collapsed");
+
+  // 1) Try direct dismiss / "X" button on the card if present
+  let directDismiss: HTMLElement | null = null;
+  for (const selector of DISMISS_BUTTON_SELECTORS) {
+    const btn = element.querySelector<HTMLElement>(selector);
+    if (btn && !btn.closest("[data-lcf-ui]")) {
+      directDismiss = btn;
+      break;
+    }
+  }
+  if (!directDismiss) {
+    directDismiss = findButtonByIcon(element, ["close-small", "close-medium"]);
+  }
+
+  if (directDismiss) {
+    if (wasCollapsed) element.classList.remove("lcf-post-collapsed");
+    directDismiss.click();
+    await waitMs(80);
+    if (wasCollapsed && document.contains(element)) {
+      element.classList.add("lcf-post-collapsed");
+    }
+    return true;
+  }
+
+  // 2) Try opening the native "..." control menu and selecting "No me interesa" / "Not interested"
+  let menuTrigger: HTMLElement | null = null;
+  for (const selector of CONTROL_MENU_SELECTORS) {
+    const btn = element.querySelector<HTMLElement>(selector);
+    if (btn && !btn.closest("[data-lcf-ui]")) {
+      menuTrigger = btn;
+      break;
+    }
+  }
+  if (!menuTrigger) {
+    menuTrigger = findButtonByIcon(element, ["overflow", "ellipsis", "more"]);
+  }
+
+  if (!menuTrigger) {
+    const labels = Array.from(element.querySelectorAll("button"))
+      .filter((b) => !b.closest("[data-lcf-ui]"))
+      .map((b) => b.getAttribute("aria-label") || b.textContent?.trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    console.info(
+      "[LinkedIn Clean Feed] No se encontró botón de menú/descarte en esta tarjeta. Botones detectados:",
+      labels,
+    );
+    return false;
+  }
+
+  if (wasCollapsed) {
+    element.classList.remove("lcf-post-collapsed");
+  }
+
+  menuTrigger.click();
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await waitMs(140);
+    const menuItem = findNotInterestedMenuItem();
+    if (menuItem) {
+      menuItem.click();
+      await waitMs(120);
+      if (wasCollapsed && document.contains(element)) {
+        element.classList.add("lcf-post-collapsed");
+      }
+      return true;
+    }
+  }
+
+  // Close menu if option wasn't found and keep card collapsed
+  menuTrigger.click();
+  if (wasCollapsed && document.contains(element)) {
+    element.classList.add("lcf-post-collapsed");
+  }
+  return false;
+}
+
 function createCollapsedBar(
+  element: HTMLElement,
   post: ExtractedPost,
   result: ClassificationResult,
   onRestore: (hash: string) => void,
@@ -99,6 +290,34 @@ function createCollapsedBar(
   info.appendChild(tag);
   info.appendChild(text);
 
+  const actions = document.createElement("div");
+  actions.className = "lcf-hidden-bar__actions";
+
+  const dismissBtn = document.createElement("button");
+  dismissBtn.type = "button";
+  dismissBtn.className = "lcf-hidden-bar__btn lcf-hidden-bar__btn--dismiss";
+  dismissBtn.textContent = "No me interesa";
+  dismissBtn.title =
+    "Envía 'No me interesa' a LinkedIn para entrenar tu feed (acción manual)";
+  dismissBtn.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dismissBtn.disabled = true;
+    dismissBtn.textContent = "Marcando...";
+    void triggerNativeNotInterested(element).then((ok) => {
+      if (ok) {
+        dismissBtn.textContent = "Marcado ✓";
+        dismissBtn.classList.add("lcf-hidden-bar__btn--done");
+      } else {
+        dismissBtn.textContent = "No disponible";
+        window.setTimeout(() => {
+          dismissBtn.disabled = false;
+          dismissBtn.textContent = "No me interesa";
+        }, 2000);
+      }
+    });
+  });
+
   const button = document.createElement("button");
   button.type = "button";
   button.className = "lcf-hidden-bar__btn";
@@ -109,8 +328,11 @@ function createCollapsedBar(
     onRestore(post.hash);
   });
 
+  actions.appendChild(dismissBtn);
+  actions.appendChild(button);
+
   bar.appendChild(info);
-  bar.appendChild(button);
+  bar.appendChild(actions);
   return bar;
 }
 
@@ -149,7 +371,12 @@ export function applyPostFilter(
     // Collapse the post into a clean 1-line recoverable bar
     element.setAttribute("data-lcf-state", "hidden");
     element.classList.add("lcf-post-collapsed");
-    const bar = createCollapsedBar(post, result, callbacks.onManualRestore);
+    const bar = createCollapsedBar(
+      element,
+      post,
+      result,
+      callbacks.onManualRestore,
+    );
     element.insertBefore(bar, element.firstChild);
   });
 

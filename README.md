@@ -18,8 +18,9 @@ El feed de LinkedIn suele llenarse de *engagement bait* ("comentá QUIERO y te p
 
 - Detecta publicaciones visibles a medida que navegás o hacés scroll infinito.
 - Clasifica cada publicación en **11 categorías** y evalúa señales clave (si hay búsqueda activa, si es recruiter, modalidad remota/híbrida/presencial, skills, engagement bait y valor profesional).
-- Oculta el ruido colapsándolo en una **barra mínima oscura** desde la cual podés expandir cualquier publicación (**Mostrar**) y volver a colapsarla (**Ocultar de nuevo**).
+- Oculta el ruido colapsándolo en una **barra mínima oscura** desde la cual podés expandir cualquier publicación (**Mostrar**), volver a colapsarla (**Ocultar de nuevo**) o enviar manualmente **No me interesa** a LinkedIn para entrenar tu feed.
 - Conserva y etiqueta las oportunidades laborales y el contenido de valor para que sepas de un vistazo por qué se mantuvo visible.
+- Incluye un **mini dashboard de consumo** en la pestaña **Consumo** del popup con tokens reales consumidos en Jev, costo estimado en USD (total y del día), latencia media y porcentaje de ahorro por caché local.
 
 ---
 
@@ -101,7 +102,7 @@ flowchart TD
 - **Ruido repartido entre categorías:** Si un post mezcla por ejemplo 38 % `SELF_PROMOTION` + 34 % `ENGAGEMENT_BAIT` (72 % ruido) y no tiene señales de oferta ni recruiter (`< 35 %`), el motor reconoce que es ruido aunque la confianza individual sea menor a `0.45` y lo oculta igual.
 - **Ambigüedad real (`· Revisión`):** Si la baja confianza involucra una posible oferta laboral o contenido técnico, se conserva visible con la etiqueta `· Revisión`.
 - **Fail-open:** Mientras el post se analiza permanece visible, y si el backend o Jev fallan, se conserva visible por seguridad.
-- **Recuperación bidireccional:** Cualquier post ocultado se colapsa en una barra oscura de una línea con botón **Mostrar**; una vez expandido, muestra un botón **Ocultar de nuevo** en la cabecera y también puede gestionarse desde la pestaña **Ocultadas** del popup.
+- **Recuperación bidireccional y "No me interesa" manual:** Cualquier post ocultado se colapsa en una barra oscura de una línea con botones **Mostrar** y **No me interesa** (este último es 100 % manual bajo tu clic —nunca automático— y acciona la opción nativa de LinkedIn para ayudarte a entrenar el algoritmo). Al expandirlo, muestra un botón **Ocultar de nuevo** en la cabecera y también puede gestionarse desde la pestaña **Ocultadas** del popup.
 - **Deduplicación en 3 capas:** Memoria de pestaña (`PostManager`) $\rightarrow$ caché persistente en `chrome.storage.local` (hasta 1.000 hashes durante 7 días) $\rightarrow$ caché en memoria del backend por SHA-256 (30 minutos). Si reaparece una publicación sin cambios, no se vuelve a llamar a Jev.
 
 ---

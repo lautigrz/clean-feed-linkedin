@@ -141,6 +141,13 @@
   font-weight: 500;
 }
 
+.lcf-hidden-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .lcf-hidden-bar__btn {
   padding: 5px 12px;
   border-radius: 999px;
@@ -162,4 +169,28 @@
 
 .lcf-hidden-bar__btn:active {
   transform: scale(0.97);
+}
+
+.lcf-hidden-bar__btn--dismiss {
+  border-color: #475569;
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+.lcf-hidden-bar__btn--dismiss:hover:not(:disabled) {
+  background: #991b1b;
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+.lcf-hidden-bar__btn--done,
+.lcf-hidden-bar__btn:disabled {
+  opacity: 0.85;
+  cursor: default;
+}
+
+.lcf-hidden-bar__btn--done {
+  background: #064e3b;
+  border-color: #34d399;
+  color: #a7f3d0;
 }
