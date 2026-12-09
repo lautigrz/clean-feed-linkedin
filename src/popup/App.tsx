@@ -204,7 +204,7 @@ export function App() {
           className={`lcf-tab ${activeTab === "hidden" ? "lcf-tab--active" : ""}`}
           onClick={() => setActiveTab("hidden")}
         >
-          Ocultadas ({hiddenPosts.filter((p) => !p.restored).length})
+          Ocultadas
         </button>
         <button
           type="button"
